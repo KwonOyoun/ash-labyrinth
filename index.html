@@ -89,10 +89,87 @@ body {
 	text-align: center;
 	z-index: 1;
 }
-#status-progress {
+#status {
+	background-color: #0b0907;
+	overflow: hidden;
+}
+#ash-loading-backdrop {
+	position: absolute;
+	inset: -48px;
+	background: #0b0907 url(loading-portrait.jpg) center / cover no-repeat;
+	filter: blur(28px) brightness(0.4);
+}
+#ash-loading-stage {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	transform: translate(-50%, -50%);
+	aspect-ratio: 2 / 3;
+	width: min(100vw, calc(100vh * 2 / 3));
+	width: min(100vw, calc(100dvh * 2 / 3));
+	container-type: inline-size;
+}
+#ash-loading-art {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+#ash-loading-title {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 6%;
+	text-align: center;
+	color: #efe6d2;
+	font-family: "Apple SD Gothic Neo", "Noto Serif KR", "Nanum Myeongjo", serif;
+	text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9);
+	pointer-events: none;
+}
+#ash-loading-title h1 {
+	margin: 0;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	font-size: 2rem;
+	font-size: clamp(1.5rem, 10cqw, 3.6rem);
+}
+#ash-loading-title p {
+	margin: 0.4em 0 0;
+	color: #d4a85a;
+	letter-spacing: 0.3em;
+	font-size: 1rem;
+	font-size: clamp(0.85rem, 4.4cqw, 1.5rem);
+}
+#ash-loading-stage #status-progress {
+	left: 50%;
+	right: auto;
+	transform: translateX(-50%);
+	bottom: max(7%, calc(env(safe-area-inset-bottom) + 12px));
+	width: min(60%, 18rem);
+	height: 6px;
+	margin: 0;
 	accent-color: #d4a85a;
-	height: 4px;
-	width: min(50%, 16rem);
+}
+@media (orientation: landscape) {
+	#ash-loading-backdrop {
+		background-image: url(loading-landscape.jpg);
+	}
+	#ash-loading-stage {
+		aspect-ratio: 3 / 2;
+		width: min(100vw, calc(100vh * 3 / 2));
+		width: min(100vw, calc(100dvh * 3 / 2));
+	}
+	#ash-loading-title {
+		top: 5%;
+	}
+	#ash-loading-title h1 {
+		font-size: clamp(1.5rem, 5.2cqw, 3.6rem);
+	}
+	#ash-loading-title p {
+		font-size: clamp(0.85rem, 2.2cqw, 1.4rem);
+	}
+	#ash-loading-stage #status-progress {
+		width: min(36%, 18rem);
+	}
 }
 		</style>
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
@@ -110,17 +187,21 @@ body {
 		</noscript>
 
 		<div id="status">
-			<img id="status-splash" class="show-image--true fullsize--false use-filter--true" src="index.png" alt="">
-			<progress id="status-progress"></progress>
+			<div id="ash-loading-backdrop"></div>
+			<div id="ash-loading-stage">
+				<picture><source media="(orientation: landscape)" srcset="loading-landscape.jpg"><img id="ash-loading-art" src="loading-portrait.jpg" alt=""></picture>
+				<div id="ash-loading-title"><h1>잔향의 미궁</h1><p>돌아오는 자들</p></div>
+				<progress id="status-progress" aria-label="불러오는 중"></progress>
+			</div>
 			<div id="status-notice"></div>
 		</div>
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":20651560,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":62244296,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 const GODOT_THREADS_ENABLED = false;
-window.ASH_BUILD = '12월 1일 22:20 · b3a6c5';
-window.ASH_BUILD_ID = 'b3a6c5';
+window.ASH_BUILD = '12월 4일 14:26 · c74915';
+window.ASH_BUILD_ID = 'c74915';
 window.editAshPlayerName = function (currentName, maxLength, onConfirm) {
 	const dialog = document.createElement('dialog');
 	dialog.style.cssText = 'background:#211a13;color:#efe6d2;border:1px solid #d4a85a;border-radius:12px;box-sizing:border-box;width:min(24rem,90vw);padding:20px;font:16px system-ui';
@@ -282,11 +363,22 @@ const engine = new Engine(GODOT_CONFIG);
 				}
 			},
 		}).then(() => {
-			setStatusMode('hidden');
 			window.ashGameStarted = true;
 			if ('serviceWorker' in navigator) {
 				navigator.serviceWorker.ready.then((r) => r.active && r.active.postMessage('ash-cache-game')).catch(() => {});
 			}
+			statusProgress.removeAttribute('value');   // 받기는 끝났고 첫 화면을 준비하는 중
+			statusProgress.removeAttribute('max');
+			window.ashHideLoader = function () {
+				window.ashHideLoader = null;
+				statusOverlay.style.transition = 'opacity 0.35s';
+				statusOverlay.style.opacity = '0';
+				setTimeout(() => setStatusMode('hidden'), 350);
+			};
+			if (window.ashLoaderReady) {
+				window.ashHideLoader();
+			}
+			setTimeout(() => window.ashHideLoader && window.ashHideLoader(), 20000);
 		}, displayFailureNotice);
 	}
 }());
