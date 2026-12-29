@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1798341033|16352978';
+const CACHE_VERSION = '1798543180|14589456';
 /** @type {string} */
 const CACHE_PREFIX = '재의 미궁-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
@@ -17,11 +17,14 @@ const ENSURE_CROSSORIGIN_ISOLATION_HEADERS = false;
 const CACHED_FILES = ["index.html","index.js","index.offline.html","index.icon.png","index.apple-touch-icon.png","index.audio.worklet.js","index.audio.position.worklet.js"];
 // Files that we might not want the user to preload, and will only be cached on first load.
 /** @type {string[]} */
-const CACHEABLE_FILES = ["index.wasm","index.pck","loading-portrait.jpg","loading-landscape.jpg"];
+const OPTIONAL_FILES = ["loading-portrait.jpg","loading-landscape.jpg"];
+const CACHEABLE_FILES = ["index.wasm","index.pck"];
 const FULL_CACHE = CACHED_FILES.concat(CACHEABLE_FILES);
 
 self.addEventListener('install', (event) => {
-	event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(CACHED_FILES.map((f) => new Request(f, { cache: 'no-cache' })))).then(() => self.skipWaiting()));
+	event.waitUntil(caches.open(CACHE_NAME).then((cache) =>
+		cache.addAll(FULL_CACHE.map((name) => new Request(name, { cache: 'no-cache' })))
+	).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
@@ -96,10 +99,9 @@ self.addEventListener(
 	(event) => {
 		const isNavigate = event.request.mode === 'navigate';
 		const url = event.request.url || '';
-		const referrer = event.request.referrer || '';
-		const base = referrer.slice(0, referrer.lastIndexOf('/') + 1);
-		const local = url.startsWith(base) ? url.replace(base, '') : '';
-		const isCacheable = FULL_CACHE.some((v) => v === local) || (base === referrer && base.endsWith(CACHED_FILES[0]));
+		const base = self.registration.scope;
+		const local = url.startsWith(base) ? url.slice(base.length).split('?')[0] : '';
+		const isCacheable = OPTIONAL_FILES.includes(local) || FULL_CACHE.includes(local);
 		if (isNavigate || isCacheable) {
 			event.respondWith((async () => {
 				// Try to use cache first
@@ -172,7 +174,7 @@ self.addEventListener('message', (event) => {
 	if (event.data !== 'ash-cache-game') {
 		return;
 	}
-	event.waitUntil(caches.open(CACHE_NAME).then((cache) => Promise.all(CACHEABLE_FILES.map(
+	event.waitUntil(caches.open(CACHE_NAME).then((cache) => Promise.allSettled(OPTIONAL_FILES.map(
 		(name) => cache.match(name).then((hit) => (hit ? null : cache.add(new Request(name, { cache: 'no-cache' }))))
 	))).catch(() => {}));
 });
